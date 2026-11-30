@@ -13,6 +13,7 @@ coverage/
 node_modules/
 .env
 .env.local
+sauvegarde-locale-*/
 dist/
 build/
 .agents/
