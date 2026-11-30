@@ -351,6 +351,7 @@ const ui = {
   dashboardNav: document.getElementById("dashboardNav"),
   dashboardNavActions: document.getElementById("dashboardNavActions"),
   editToggle: document.getElementById("editToggle"),
+  syncButton: document.getElementById("syncButton"),
   sectionsRoot: document.getElementById("sectionsRoot"),
   statusMessage: document.getElementById("statusMessage"),
   editModeNotice: document.getElementById("editModeNotice"),
@@ -370,6 +371,30 @@ const ui = {
   deleteConfirmCancel: document.getElementById("deleteConfirmCancel"),
   deleteConfirmSubmit: document.getElementById("deleteConfirmSubmit"),
 };
+
+const chromeSync = createChromeSync({
+  key: STORAGE_KEY,
+  read: () => storageGet(STORAGE_KEY),
+  validate: (data) => Number(data.version) <= DATA_VERSION,
+  busy: () => Boolean(state.dialog || state.drag || ui.deleteConfirmDialog.open ||
+    document.activeElement?.matches("input, textarea, select")),
+  apply: async (data) => {
+    const next = migrateData(sanitizeData(data));
+    await storageSet(STORAGE_KEY, next);
+    state.data = next;
+    state.history.undo = [];
+    state.history.redo = [];
+    state.history.lastSavedData = cloneData(next);
+    syncDashboardNav();
+    render();
+  },
+  notify: (message, attention = false) => {
+    ui.syncButton.textContent = attention ? "Sync !" : "Sync";
+    ui.syncButton.title = message;
+    ui.syncButton.setAttribute("aria-label", message);
+    showStatus(message);
+  },
+});
 
 document.addEventListener("DOMContentLoaded", init);
 
@@ -392,11 +417,19 @@ async function init() {
 
   state.history.lastSavedData = cloneData(state.data);
 
+  try {
+    await chromeSync.start();
+  } catch (error) {
+    console.error(error);
+    showStatus("Synchronisation Chrome indisponible.");
+  }
+
   syncDashboardNav();
   render();
 }
 
 function bindEvents() {
+  ui.syncButton.addEventListener("click", () => chromeSync.choose());
   ui.dashboardNav.addEventListener("click", handleDashboardNavClick);
   ui.editToggle.addEventListener("click", toggleEditMode);
   ui.editorForm.addEventListener("submit", handleDialogSubmit);
@@ -6299,6 +6332,7 @@ async function saveData(data) {
   const sanitized = sanitizeData(data);
   await storageSet(STORAGE_KEY, sanitized);
   state.history.lastSavedData = cloneData(sanitized);
+  chromeSync.schedule();
 }
 
 async function undo() {

@@ -521,6 +521,18 @@ svg {
   gap: 8px;
 }
 
+.sync-button {
+  min-height: 32px;
+  padding: 0 8px;
+  color: var(--muted-strong);
+  font-size: 12px;
+}
+
+.sync-button:hover,
+.sync-button:focus-visible {
+  color: var(--text);
+}
+
 .status-message {
   min-height: 18px;
   margin: 0 0 18px;
